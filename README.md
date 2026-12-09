@@ -1,5 +1,10 @@
 # TaskPulse
-Android-задачник. Версия 0.2.0: обновления через Releases, предварительные напоминания, новый дизайн.
+Android task manager. 0.2.1 security review candidate. No automatic publication while Play Protect warning is unresolved.
 
-## Постоянная подпись
-Один раз создайте локальный PKCS12: `keytool -genkeypair -storetype PKCS12 -keystore taskpulse.p12 -storepass taskpulse-release -keypass taskpulse-release -alias taskpulse -keyalg RSA -keysize 3072 -validity 10000 -dname "CN=TaskPulse"`. Добавьте Base64 содержимого в секрет GitHub Actions TASKPULSE_KEYSTORE_B64 (не в репозиторий). Сохраните резервную копию ключа. Запустите Android APK workflow вручную. Без секрета сборка только тестовая. Первый переход с debug потребует переустановки при несовместимой подписи. Для каждого релиза увеличивайте versionCode. Android подтверждает установку и проверяет подпись. Фоновая проверка обновлений приблизительно каждые 6 часов; при запуске и по кнопке. Точные интервалы напоминаний зависят от ОС.
+## Security review
+- APK updates require HTTPS, matching package, increasing version, SHA-256 and matching installed signing certificate.
+- CI verifies APK signature with apksigner and produces a checksum for the review candidate.
+- Previous signing key was shared outside the secret store; do not use it for new releases.
+- Generate a new PKCS12 locally with alias taskpulse and a strong unique password. Keep a private backup. Add TASKPULSE_NEW_KEYSTORE_B64 and TASKPULSE_SIGNING_PASSWORD as Actions secrets. Never upload private keys to the repository or chat.
+- Review candidate is not a public release. Obtain independent APK review and submit the Play Protect appeal if appropriate before distribution. Do not disable Play Protect.
+- Future releases must publish both TaskPulse.apk and TaskPulse.apk.sha256 under the numeric version tag after review.

@@ -4,13 +4,10 @@ on:
     branches: [main]
   workflow_dispatch:
 permissions:
-  contents: write
+  contents: read
 jobs:
   build:
     runs-on: ubuntu-latest
-    env:
-      KEYSTORE_B64: ${{ secrets.TASKPULSE_KEYSTORE_B64 }}
-      GH_TOKEN: ${{ github.token }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
@@ -20,26 +17,32 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
-      - run: gradle :app:assembleDebug --stacktrace
-      - uses: actions/upload-artifact@v4
-        with:
-          name: TaskPulse-debug
-          path: app/build/outputs/apk/debug/app-debug.apk
-      - name: Sign and publish stable APK
-        if: env.KEYSTORE_B64 != ''
-        shell: bash
+      - run: gradle :app:lintDebug :app:assembleDebug --stacktrace
+      - name: Verify debug APK signature
         run: |
           set -euo pipefail
-          umask 077
-          printf '%s' "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/taskpulse.p12"
-          export TASKPULSE_KEYSTORE="$RUNNER_TEMP/taskpulse.p12"
-          gradle :app:assembleRelease --stacktrace
-          cp app/build/outputs/apk/release/app-release.apk TaskPulse.apk
-          code=$(sed -nE "s/.*versionCode ([0-9]+).*/\1/p" app/build.gradle)
-          test -n "$code"
-          tag="v$code"
-          if gh release view "$tag" >/dev/null 2>&1; then
-            echo "Version already published; increment versionCode for updates"
-          else
-            gh release create "$tag" TaskPulse.apk --target "$GITHUB_SHA" --title "TaskPulse $tag" --generate-notes
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose --print-certs app/build/outputs/apk/debug/app-debug.apk
+      - name: Build signed review candidate
+        env:
+          KEYSTORE_B64: ${{ secrets.TASKPULSE_NEW_KEYSTORE_B64 }}
+          TASKPULSE_SIGNING_PASSWORD: ${{ secrets.TASKPULSE_SIGNING_PASSWORD }}
+        run: |
+          set -euo pipefail
+          if [ -z "$KEYSTORE_B64" ] || [ -z "$TASKPULSE_SIGNING_PASSWORD" ]; then
+            echo "New signing secrets required; no release candidate built."
+            exit 0
           fi
+          umask 077
+          export TASKPULSE_KEYSTORE="$RUNNER_TEMP/taskpulse-new.p12"
+          trap 'rm -f "$TASKPULSE_KEYSTORE"' EXIT
+          printf '%s' "$KEYSTORE_B64" | base64 -d > "$TASKPULSE_KEYSTORE"
+          gradle :app:assembleRelease --stacktrace
+          mkdir -p review
+          cp app/build/outputs/apk/release/app-release.apk review/TaskPulse.apk
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose --print-certs review/TaskPulse.apk > review/signature.txt
+          (cd review && sha256sum TaskPulse.apk > TaskPulse.apk.sha256)
+      - uses: actions/upload-artifact@v4
+        with:
+          name: TaskPulse-security-review
+          path: review/
+          if-no-files-found: ignore
