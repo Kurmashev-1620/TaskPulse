@@ -2,7 +2,7 @@ package com.taskpulse.app;
 import android.app.*;import android.os.*;import android.content.*;import android.net.Uri;import android.provider.Settings;import android.graphics.Color;import android.view.*;import android.widget.*;import org.json.*;import java.util.*;import java.text.*;
 public class MainActivity extends Activity {
 LinearLayout root; final int bg=0xff15151e, panel=0xff242434, accent=0xff8171f5; int dp(int x){return (int)(x*getResources().getDisplayMetrics().density);}
-public void onCreate(Bundle b){super.onCreate(b);Reminder.channel(this);Updates.schedule(this);Updates.check(this,false);if(Build.VERSION.SDK_INT>=33&&checkSelfPermission("android.permission.POST_NOTIFICATIONS")!=0)requestPermissions(new String[]{"android.permission.POST_NOTIFICATIONS"},1);}
+public void onCreate(Bundle b){super.onCreate(b);Reminder.channel(this);Updates.schedule(this);Updates.check(this,false);if(Build.VERSION.SDK_INT>=33&&checkSelfPermission("android.permission.POST_NOTIFICATIONS")!=android.content.pm.PackageManager.PERMISSION_GRANTED)requestPermissions(new String[]{"android.permission.POST_NOTIFICATIONS"},1);}
 protected void onNewIntent(Intent i){super.onNewIntent(i);setIntent(i);if(i.getBooleanExtra("update",false))Updates.check(this,true);}
 protected void onResume(){super.onResume();render();JSONArray a=Store.all(this);for(int i=0;i<a.length();i++){JSONObject t=a.optJSONObject(i);if(t!=null)Store.schedule(this,t);}}
 TextView label(String s,int size){TextView v=new TextView(this);v.setText(s);v.setTextSize(size);v.setTextColor(Color.WHITE);return v;}
