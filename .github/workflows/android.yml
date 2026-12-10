@@ -22,6 +22,18 @@ jobs:
         run: |
           set -euo pipefail
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose --print-certs app/build/outputs/apk/debug/app-debug.apk
+      - name: Prepare debug review artifact
+        run: |
+          set -euo pipefail
+          mkdir -p debug-review
+          cp app/build/outputs/apk/debug/app-debug.apk debug-review/TaskPulse-debug.apk
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose --print-certs debug-review/TaskPulse-debug.apk > debug-review/signature.txt
+          (cd debug-review && sha256sum TaskPulse-debug.apk > TaskPulse-debug.apk.sha256)
+      - uses: actions/upload-artifact@v4
+        with:
+          name: TaskPulse-debug-review
+          path: debug-review/
+          if-no-files-found: error
       - name: Build signed review candidate
         env:
           KEYSTORE_B64: ${{ secrets.TASKPULSE_NEW_KEYSTORE_B64 }}
